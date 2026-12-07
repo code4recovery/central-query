@@ -1,32 +1,31 @@
 # Tasks
 
-## 1. Resolve blocking questions
+## 1. Coordinate validation
 
-- [ ] 1.1 Get answers to Q1 to Q5 in design.md from the maintainers and record them in design.md under Decisions; verify no blocking question remains under Open Questions
-- [ ] 1.2 Update specs/meetings-time-window/spec.md for any answer that changes a scenario (rows 6 and 8 for Q1, `scheduled` for Q3) and verify `openspec validate fix-default-time-window --strict` passes
+- [ ] 1.1 Coordinate #42 and #48 with this change; reconcile their `limit` validation criteria with the agreed contract and verify the plans agree before release
 
-## 2. Default rules as a tested unit
+## 2. Implement the agreed behavior
 
-- [ ] 2.1 Extract the start/hours default rules from `src/meetings.controller.ts` into an exported pure function that takes the parsed parameters and the request time; verify `npm run typecheck` and `npm run lint` pass
-- [ ] 2.2 Add a table-driven Jest test with one case per row of the scenario matrix in design.md (rows 1 to 10), named by row number; verify `npm test` passes and the new function has full branch coverage
-- [ ] 2.3 Remove or correct the unreachable 300 default-limit branch according to the answer to Q4; verify with a Jest case for the default limit of a query without a time window
+- [ ] 2.1 Extract and implement the scheduled time-window defaults, treating `scheduled=true` as redundant and unknown parameters as ignored; verify the rules with table-driven Jest tests for the revised scenario matrix
+- [ ] 2.2 Remove public `limit` handling and ignore its presence when applying defaults; verify requests that send `limit` follow the finalized contract
+- [ ] 2.3 Calculate scheduled list `timeUTC` and order meetings relative to the supplied `start` or request time, retaining database order for ties and unscheduled meetings; verify focused tests cover future starts, timezone transitions and just-started occurrences within the lookback
+- [ ] 2.4 Enforce the 1,000-meeting maximum after filtering and ordering for scheduled and unscheduled queries; verify focused tests cover both query types and cap boundaries
+- [ ] 2.5 Set `Results-Truncated: true|false` on every successful response, based on whether more than 1,000 matches exist, and expose it to browsers; verify focused tests distinguish exactly 1,000 matches from more than 1,000
+- [ ] 2.6 Implement the agreed validation with #42 and #48; verify integer `hours` at range boundaries succeed, while malformed `start`, fractional, malformed or out-of-range `hours` and empty supported filters return 400 with a problem document
 
-## 3. End-to-end behavior per matrix row
+## 3. Verify end-to-end behavior
 
-- [ ] 3.1 Add Cypress tests in `cypress/e2e/meetings.cy.ts` for rows 2, 3, 4, 9 and 10 that assert every returned meeting falls inside the expected window; verify `npm run e2e:run` passes
-- [ ] 3.2 Strengthen the existing row 5 test and add a row 7 test to assert that meetings more than 1 hour ahead are returned; verify `npm run e2e:run` passes
-- [ ] 3.3 Implement the Q1 answer for rows 6 and 8 (ordering or handling of `start` without `hours`) and add Cypress tests for both rows; verify the tests fail before the change and pass after
+- [ ] 3.1 Update Cypress tests for the revised time-window and filter matrix; verify returned meetings meet the finalized time-window, lookback and filter requirements
+- [ ] 3.2 Test scheduled and unscheduled queries below, at and above 1,000 matches; verify result counts, filtering, ordering and truncation signaling
+- [ ] 3.3 Update tests for requests containing `limit`, including malformed and duplicate values; verify they are ignored and clients cannot set the cap
 
-## 4. Documentation
+## 4. Documentation and integration
 
-- [ ] 4.1 Update the `/api/v1/meetings` section of `README.md`: remove the "this is a bug" note, describe the default rules, and link to the specification; verify each documented example query returns what the text says against the e2e server
-
-## 5. Integration check
-
-- [ ] 5.1 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run e2e:run` together and verify all pass
-- [ ] 5.2 Before deploying to production, have the OIAA-Direct maintainers run its queries against the staging site, where this behavior is already live, and verify they confirm the results are as expected
+- [ ] 4.1 Update the meetings API documentation and relevant type diagrams to remove the public `limit` option and describe the cap, compatibility behavior, time-window defaults, request-relative `timeUTC` and validation; verify documented examples against the e2e server
+- [ ] 4.2 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run e2e:run`; verify all pass
+- [ ] 4.3 Before production deployment, have the OIAA-Direct maintainers exercise its queries against staging and verify the results are acceptable
 
 ## Workflow follow-up
 
-- Close issue #45 once the change is merged.
-- Archive the change so the specification moves to `openspec/specs/meetings-time-window/`.
+- After implementation, review the outcomes of issues #45 and #62.
+- Archive the completed change so its specification is incorporated into `openspec/specs/meetings-time-window/`.
