@@ -91,5 +91,6 @@ ELSE (other supported params exist: formats, languages, ...):
 - [Removing a documented parameter changes the public contract] → Document that `limit` is ignored.
 - [Results may be truncated] → Set `Results-Truncated` on every successful response and expose it to browser clients.
 - [A list result's `timeUTC` may differ from its detail or group-info value, and may refer to a past or future occurrence] → Document the list endpoint's request-relative meaning and verify consumers against staging.
+- [OIAA-Direct may send a next-week `start` when the visitor selects a time frame that has already begun today, causing list results to carry next-week dates] → Coordinate the client fix and verify the affected queries against staging before production deployment. Central Query honors the supplied `start` rather than inferring the visitor's intent.
 - [Timezone offsets can change between the request time and the requested occurrence] → Test occurrence calculations across daylight-saving transitions.
 - [Validation changes the response for invalid inputs] → Coordinate #42 and #48, update the affected tests, and document the new 400 responses.

@@ -222,6 +222,13 @@ For each scheduled meeting returned by `GET /api/v1/meetings`, the system SHALL 
 - **WHEN** a client requests `/api/v1/meetings?start=2026-12-21T13:00:00Z&hours=1`
 - **THEN** the meeting is returned with `timeUTC` equal to December 21, 2026 at 14:00 UTC
 
+#### Scenario: Explicit start in the following week
+
+- **GIVEN** the request time is Monday, December 7, 2026 at 13:30 UTC
+- **AND** a meeting recurs every Monday at 14:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-14T13:00:00Z&hours=1`
+- **THEN** the meeting is returned with `timeUTC` equal to December 14, 2026 at 14:00 UTC, not the occurrence on December 7
+
 #### Scenario: Just-started meeting within the lookback
 
 - **GIVEN** two meetings recur every Monday at 12:55 and 13:15 UTC

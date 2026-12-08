@@ -24,7 +24,7 @@
 
 - [ ] 4.1 Update the meetings API documentation and relevant type diagrams to remove the public `limit` option and describe the cap, compatibility behavior, time-window defaults, request-relative `timeUTC` and validation; verify documented examples against the e2e server
 - [ ] 4.2 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run e2e:run`; verify all pass
-- [ ] 4.3 Before production deployment, have the OIAA-Direct maintainers exercise its queries against staging and verify the results are acceptable
+- [ ] 4.3 Before production deployment, coordinate the OIAA-Direct fix for already-started time frames that incorrectly send a next-week `start`; have its maintainers exercise the affected and other queries against staging and verify the dates and results are acceptable
 
 ## Workflow follow-up
 
