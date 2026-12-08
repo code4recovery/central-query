@@ -14,6 +14,8 @@ See proposal.md for motivation. The following observations describe `main` at `5
 - The rules on `main` are deployed to the staging site only. They are not live in production, so production clients have not yet seen the change in behavior.
 - No current clients send `limit`, according to the team.
 
+Since baseline `5b2c231`, `main` has updated the managed meeting views to add days in the meeting's timezone and added clock-change tests. The views still calculate occurrences relative to now; request-start-relative occurrences remain part of this change.
+
 ## Goals / Non-Goals
 
 **Goals:**

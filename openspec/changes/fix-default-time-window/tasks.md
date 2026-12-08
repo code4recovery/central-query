@@ -2,7 +2,7 @@
 
 ## 1. Coordinate validation
 
-- [ ] 1.1 Coordinate #42 and #48 with this change; reconcile their `limit` validation criteria with the agreed contract and verify the plans agree before release
+- [ ] 1.1 #42 and #48 have been reconciled with the agreed `limit` contract; verify the plans still agree before release
 
 ## 2. Implement the agreed behavior
 
