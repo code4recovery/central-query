@@ -7,6 +7,7 @@ See proposal.md for motivation. The following observations describe `main` at `5
 - `validateTemporalParams` in `src/meetings.controller.ts` already implements most of the rules. For a scheduled query it always sets `start` (to the request time when absent) and sets `hours` to 1 only for an empty query or a start-only query.
 - When `start` is set and `hours` is not, `lowerUpperLimits` in `src/utils/dates.ts` falls back to 168 hours, so "no time window" is implemented today as "one full week from `start`".
 - Meetings recur weekly. The `scheduled-meetings` view computes each meeting's next occurrence relative to the current time (`nextEventUTC`), derives a weekday-and-time key from it (`rtc`), and sorts by `nextEventUTC` ascending. Time windows are matched against `rtc`.
+- For non-weekly windows spanning three or more UTC days, the range builder includes only the first and last days and omits the intervening days.
 - The public `limit` is currently applied after that sort. Scheduled results are ordered by next occurrence from **now**, not from `start`.
 - When `limit` is omitted, the current controller uses 1000 for scheduled and unscheduled queries. The scheduled fallback of 300 is unreachable because `start` is always set.
 - `validateTemporalParams` is not exported, so it has no unit test.
@@ -39,18 +40,20 @@ This matrix adapts the examples from issue #45 to supported parameters; it is no
 | --- | ----------------------------- | ----- | ----- | ------------------------------------------------------------- | ---------------------------------- | ------------------------------------- | --------------------- |
 | 1   | (empty)                       | now   | 1     | Next hour                                                     | Default for casual queries         | Conforms                              | Yes (Cypress)         |
 | 2   | `?start=X`                    | X     | 1     | 1 hour from X                                                 | User specified time, assume window | Defaults conform; ordering may differ | No                    |
-| 3   | `?hours=24`                   | now   | 24    | Next 24 hours                                                 | Auto-add start for time window     | Conforms                              | Partly (bounds tests) |
-| 4   | `?start=X&hours=24`           | X     | 24    | 24 hours from X                                               | Both explicit                      | Defaults conform; ordering may differ | No                    |
+| 3   | `?hours=24`                   | now   | 24    | Next 24 hours                                                 | Auto-add start for time window     | Defaults conform; window may omit days (see note C) | Partly (bounds tests) |
+| 4   | `?start=X&hours=24`           | X     | 24    | 24 hours from X                                               | Both explicit                      | Defaults conform; ordering and window may differ (see note C) | No |
 | 5   | `?formats=D`                  | -     | -     | Matching D-format meetings                                    | Filter only; no default hour       | Conforms in effect (see note A)       | No                    |
 | 6   | `?start=X&formats=D`          | X     | -     | Matching D-format meetings, ordered by next occurrence from X | No default hour                    | Ordering may differ (see note B)      | No                    |
-| 7   | `?start=X&hours=24&formats=D` | X     | 24    | Matching D-format meetings in the window                      | Explicit window and filter         | Defaults conform; ordering may differ | No                    |
-| 8   | `?hours=24&formats=D`         | now   | 24    | Matching D-format meetings in the window                      | Default start and filter           | Conforms                              | No                    |
+| 7   | `?start=X&hours=24&formats=D` | X     | 24    | Matching D-format meetings in the window                      | Explicit window and filter         | Defaults conform; ordering and window may differ (see note C) | No |
+| 8   | `?hours=24&formats=D`         | now   | 24    | Matching D-format meetings in the window                      | Default start and filter           | Defaults conform; window may omit days (see note C) | No |
 | 9   | `?scheduled=true`             | now   | 1     | Next hour                                                     | Explicit default schedule          | No default hour                       | No                    |
 | 10  | `?start=X&scheduled=true`     | X     | 1     | 1 hour from X                                                 | Explicit default schedule          | No default hour                       | No                    |
 
 **Note A.** Although the intended filter-only behavior has no default hour, `main` applies a one-week filter starting 9 minutes before now. Because meetings recur weekly, this approximates no time filter, except for meetings whose weekday-and-time falls in the one-minute gap between 10 and 9 minutes ago.
 
 **Note B.** With `start=X` and no `hours`, `main` orders by next occurrence from now; the agreed behavior orders from X.
+
+**Note C.** When a non-weekly window, including the lookback, spans three or more UTC days, `main` omits intermediate days from the matching ranges. For example, a 24-hour window starting at midnight can omit the entire start day.
 
 ## Logic rules
 

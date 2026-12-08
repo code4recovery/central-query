@@ -12,6 +12,7 @@
 - [ ] 2.4 Enforce the 1,000-meeting maximum after filtering and ordering for scheduled and unscheduled queries; verify focused tests cover both query types and cap boundaries
 - [ ] 2.5 Set `Results-Truncated: true|false` on every successful response, based on whether more than 1,000 matches exist, and expose it to browsers; verify focused tests distinguish exactly 1,000 matches from more than 1,000
 - [ ] 2.6 Implement the agreed validation with #42 and #48; verify integer `hours` at range boundaries succeed, while malformed `start`, fractional, malformed or out-of-range `hours` and empty supported filters return 400 with a problem document
+- [ ] 2.7 Correct multi-day window matching; verify deterministic tests cover the three-UTC-day midnight scenario, longer windows and week wraparound, including lookback and window boundaries
 
 ## 3. Verify end-to-end behavior
 

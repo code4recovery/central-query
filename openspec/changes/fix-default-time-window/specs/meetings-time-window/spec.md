@@ -67,6 +67,15 @@ When both `start` and `hours` are present, the system SHALL use those values for
 - **THEN** the system uses X as the start and 24 hours as the duration
 - **AND** every returned meeting has format D
 
+#### Scenario: Window spanning three UTC days
+
+- **GIVEN** UTC meetings occur on Wednesday at 23:55, Thursday at 12:00, Friday at 00:00 and Friday at 00:01
+- **AND** the server maximum permits all matching meetings
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T00:00:00Z&hours=24`
+- **THEN** the Wednesday 23:55 meeting is included by the lookback
+- **AND** the Thursday 12:00 and Friday 00:00 meetings are included
+- **AND** the Friday 00:01 meeting is excluded
+
 ### Requirement: No implicit duration when filters are present
 
 When a request carries a supported filter and no `hours`, the system SHALL NOT apply a default duration.
