@@ -264,7 +264,7 @@ For `scheduled=false`, the system SHALL ignore `start` and `hours` for filtering
 
 ### Requirement: Scheduled meeting order
 
-The system SHALL retain the existing scheduled view ordering by next occurrence relative to now, with meetings tied on that time ordered most recently updated first, and apply the server maximum after ordering. Meetings tied on both retain database order. Unscheduled meetings SHALL retain database order.
+The system SHALL retain the existing scheduled view ordering by next occurrence relative to now, with meetings tied on that time ordered most recently updated first, and apply the server maximum after ordering. Meetings tied on both retain database order, and the subset kept at the server maximum among meetings tied on all ordering keys is not guaranteed to be the same across requests. Unscheduled meetings SHALL retain database order.
 
 #### Scenario: Ordering remains relative to now
 

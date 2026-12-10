@@ -30,6 +30,7 @@ Since baseline `5b2c231`, `main` has updated the managed meeting views to add da
 - Randomized ordering (issue #2).
 - Applying temporal filters to `scheduled=false`; a supplied `start` still requires a valid `timezone`, and unscheduled queries remain subject to a server-enforced maximum.
 - Request-relative scheduled occurrence timestamps and ordering; revisit both after MVP.
+- Deterministic truncation among meetings tied on all ordering keys, and an explicit order for unscheduled meetings; the cap does not guarantee the same subset across requests. Revisit after MVP, once result sizes are known.
 
 ## Scenario matrix
 
@@ -90,7 +91,7 @@ ELSE (other supported params exist: formats, languages, ...):
 
 - [Filter-only queries can return more than one hour's worth of meetings] → Apply the 1,000-meeting cap and verify OIAA-Direct against staging before the production rollout.
 - [Removing a documented parameter changes the public contract] → Document that `limit` is ignored.
-- [Results may be truncated] → Set `Results-Truncated` on every successful response and expose it to browser clients.
+- [Results may be truncated, and the subset kept among meetings tied on all ordering keys may vary between requests] → Set `Results-Truncated` on every successful response and expose it to browser clients; accept the variation for MVP.
 - [A future-dated search selects a weekly window but `timeUTC` and order remain relative to now, not the requested future date] → Document this MVP behavior and revisit request-relative dates and ordering after MVP.
 - [A local-time selection cannot be recovered reliably from an old URL without its named timezone] → Require `timezone` with `start` and coordinate the client contract and staging verification with OIAA-Direct.
 - [Timezone offsets can change between the request time and the requested occurrence] → Test occurrence calculations across daylight-saving transitions.

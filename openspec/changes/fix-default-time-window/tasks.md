@@ -33,4 +33,5 @@
 
 - After implementation, review the outcomes of issues #45 and #62.
 - After MVP, revisit request-relative scheduled occurrence timestamps and ordering.
+- After MVP, revisit deterministic truncation for meetings tied on all ordering keys and for unscheduled meetings.
 - Archive the completed change so its specification is incorporated into `openspec/specs/meetings-time-window/`.
