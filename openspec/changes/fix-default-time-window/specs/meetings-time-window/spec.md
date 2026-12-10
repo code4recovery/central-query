@@ -293,3 +293,11 @@ For each scheduled meeting returned by `GET /api/v1/meetings`, the system SHALL 
 - **AND** a meeting recurs every Monday at 14:00 UTC
 - **WHEN** a client requests `/api/v1/meetings?start=2026-12-21T13:00:00&timezone=UTC&hours=1`
 - **THEN** the meeting is returned with `timeUTC` equal to December 7, 2026 at 14:00 UTC
+
+#### Scenario: Past start from a saved link
+
+- **GIVEN** the request time is Thursday, December 10, 2026 at 08:00 UTC
+- **AND** a meeting recurs every Monday at 12:30 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-11-30T12:00:00&timezone=UTC&hours=2`
+- **THEN** the meeting is returned with `timeUTC` equal to December 14, 2026 at 12:30 UTC
+- **AND** no returned meeting has a `timeUTC` in the past
