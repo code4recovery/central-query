@@ -19,6 +19,7 @@
 ## 3. Verify end-to-end behavior
 
 - [ ] 3.1 Update Cypress tests for the revised time-window and filter matrix; verify returned meetings meet the finalized time-window, lookback and filter requirements
+- [ ] 3.1a Make e2e time fully deterministic: the e2e server's `Date` is fixed by `scripts/setup-e2e-time.ts`, but the scheduled view reads MongoDB's `$$NOW`, which that mock cannot move. Substitute the fixed time for `$$NOW` in the view pipelines the e2e server creates (as `managed-view-pipelines.spec.ts` does); verify `timeUTC` and ordering in e2e responses follow the fixed time, then add exact-date e2e tests for the past-start, future-start and in-progress window scenarios
 - [ ] 3.2 Test scheduled and unscheduled queries below, at and above 1,000 matches; verify result counts, filtering, ordering and truncation signaling
 - [ ] 3.3 Update tests for requests containing `limit`, including malformed and duplicate values; verify they are ignored and clients cannot set the cap
 
