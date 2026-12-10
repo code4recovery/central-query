@@ -12,10 +12,8 @@ See proposal.md for motivation. The following observations describe `main` at `5
 - When `limit` is omitted, the current controller uses 1000 for scheduled and unscheduled queries. The scheduled fallback of 300 is unreachable because `start` is always set.
 - `validateTemporalParams` is not exported, so it has no unit test.
 - An unmerged branch on the upstream repository, `fix/42-45-meetings-query-validation-temporal-defaults`, already contains work on this issue: validation for #42 and the default rules for #45 in one module, with unit and Cypress tests. The conformance columns in the matrix describe `main`, not that branch.
-- The rules on `main` are deployed to the staging site only. They are not live in production, so production clients have not yet seen the change in behavior.
-- No current clients send `limit`, according to the team.
 
-Since baseline `5b2c231`, `main` has updated the managed meeting views to add days in the meeting's timezone and added clock-change tests. The views still calculate occurrences relative to now; request-start-relative occurrences remain part of this change.
+Since baseline `5b2c231`, `main` has updated the managed meeting views to add days in the meeting's timezone and added clock-change tests. For MVP, the views continue to calculate occurrences relative to now.
 
 ## Goals / Non-Goals
 
@@ -28,43 +26,42 @@ Since baseline `5b2c231`, `main` has updated the managed meeting views to add da
 **Non-Goals:**
 
 - Implementing general invalid-value validation independently of issues #42 and #48. Empty supported filters are to be rejected with 400 responses in coordination with that work.
-- Changing the bounds of `hours` (1 to 168).
+- Full weekly schedules; clients that need another day request a new window starting at that weekday.
 - Randomized ordering (issue #2).
-- Changing how `scheduled=false` handles temporal parameters; unscheduled queries remain subject to a server-enforced maximum.
+- Applying temporal filters to `scheduled=false`; a supplied `start` still requires a valid `timezone`, and unscheduled queries remain subject to a server-enforced maximum.
+- Request-relative scheduled occurrence timestamps and ordering; revisit both after MVP.
 
 ## Scenario matrix
 
-This matrix adapts the examples from issue #45 to supported parameters; it is not the unchanged issue matrix. X is any valid timestamp. The cap applies to each response, so "matching" does not mean every match is returned.
+This matrix adapts the examples from issue #45 to supported parameters; it is not the unchanged issue matrix. X is a valid local date-time, and Z is its required named timezone. The effective start rolls an expired finite weekly window forward. The cap applies to each response, so "matching" does not mean every match is returned.
 
-| Row | Query                         | start | hours | Result                                                        | Rationale                          | On `main`                             | Tested today          |
-| --- | ----------------------------- | ----- | ----- | ------------------------------------------------------------- | ---------------------------------- | ------------------------------------- | --------------------- |
-| 1   | (empty)                       | now   | 1     | Next hour                                                     | Default for casual queries         | Conforms                              | Yes (Cypress)         |
-| 2   | `?start=X`                    | X     | 1     | 1 hour from X                                                 | User specified time, assume window | Defaults conform; ordering may differ | No                    |
-| 3   | `?hours=24`                   | now   | 24    | Next 24 hours                                                 | Auto-add start for time window     | Defaults conform; window may omit days (see note C) | Partly (bounds tests) |
-| 4   | `?start=X&hours=24`           | X     | 24    | 24 hours from X                                               | Both explicit                      | Defaults conform; ordering and window may differ (see note C) | No |
-| 5   | `?formats=D`                  | -     | -     | Matching D-format meetings                                    | Filter only; no default hour       | Conforms in effect (see note A)       | No                    |
-| 6   | `?start=X&formats=D`          | X     | -     | Matching D-format meetings, ordered by next occurrence from X | No default hour                    | Ordering may differ (see note B)      | No                    |
-| 7   | `?start=X&hours=24&formats=D` | X     | 24    | Matching D-format meetings in the window                      | Explicit window and filter         | Defaults conform; ordering and window may differ (see note C) | No |
-| 8   | `?hours=24&formats=D`         | now   | 24    | Matching D-format meetings in the window                      | Default start and filter           | Defaults conform; window may omit days (see note C) | No |
-| 9   | `?scheduled=true`             | now   | 1     | Next hour                                                     | Explicit default schedule          | No default hour                       | No                    |
-| 10  | `?start=X&scheduled=true`     | X     | 1     | 1 hour from X                                                 | Explicit default schedule          | No default hour                       | No                    |
+| Row | Query                                    | start | hours | Result                                                          | Rationale                          | On `main`                                                                        | Tested today          |
+| --- | ---------------------------------------- | ----- | ----- | --------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------- | --------------------- |
+| 1   | (empty)                                  | now   | 1     | Next hour                                                       | Default for casual queries         | Conforms                                                                         | Yes (Cypress)         |
+| 2   | `?start=X&timezone=Z`                    | X     | 1     | 1 elapsed hour from the effective start                         | User specified time, assume window | Defaults conform; timezone and roll-forward differ                               | No                    |
+| 3   | `?hours=24`                              | now   | 24    | Next 24 hours                                                   | Auto-add start for time window     | Defaults conform; window may omit days (see note B)                              | Partly (bounds tests) |
+| 4   | `?start=X&timezone=Z&hours=24`           | X     | 24    | 24 elapsed hours from the effective start                       | Both explicit                      | Defaults conform; timezone, roll-forward and window matching differ (see note B) | No                    |
+| 5   | `?formats=D`                             | -     | -     | Matching D-format meetings                                      | Filter only; no default hour       | Conforms in effect (see note A)                                                  | No                    |
+| 6   | `?start=X&timezone=Z&formats=D`          | X     | -     | Matching D-format meetings, ordered by next occurrence from now | No default hour                    | Timezone handling differs                                                        | No                    |
+| 7   | `?start=X&timezone=Z&hours=24&formats=D` | X     | 24    | Matching D-format meetings in the effective window              | Explicit window and filter         | Defaults conform; timezone, roll-forward and window matching differ (see note B) | No                    |
+| 8   | `?hours=24&formats=D`                    | now   | 24    | Matching D-format meetings in the window                        | Default start and filter           | Defaults conform; window may omit days (see note B)                              | No                    |
+| 9   | `?scheduled=true`                        | now   | 1     | Next hour                                                       | Explicit default schedule          | No default hour                                                                  | No                    |
+| 10  | `?start=X&timezone=Z&scheduled=true`     | X     | 1     | 1 elapsed hour from the effective start                         | Explicit default schedule          | No default hour                                                                  | No                    |
 
-**Note A.** Although the intended filter-only behavior has no default hour, `main` applies a one-week filter starting 9 minutes before now. Because meetings recur weekly, this approximates no time filter, except for meetings whose weekday-and-time falls in the one-minute gap between 10 and 9 minutes ago.
+**Note A.** The intended filter-only behavior has no default hour, but `main` applies a one-week range starting 9 minutes before now. Because meetings recur weekly, that approximates no time filter, except for meetings whose weekday-and-time falls in the one-minute gap between 10 and 9 minutes ago. This change omits the time-range match entirely instead.
 
-**Note B.** With `start=X` and no `hours`, `main` orders by next occurrence from now; the agreed behavior orders from X.
-
-**Note C.** When a non-weekly window, including the lookback, spans three or more UTC days, `main` omits intermediate days from the matching ranges. For example, a 24-hour window starting at midnight can omit the entire start day.
+**Note B.** When a non-weekly window, including the lookback, spans three or more UTC days, `main` omits intermediate days from the matching ranges. For example, a 24-hour window starting at midnight can omit the entire start day.
 
 ## Logic rules
 
-Adapted from issue #45 for supported parameters. Ignore `limit` and other unknown parameters. Treat `scheduled=true` as redundant for these rules. `scheduled=false` retains its existing handling and ignores temporal parameters.
+Adapted from issue #45 for supported parameters. Ignore `limit` and other unknown parameters. Treat `scheduled=true` and `timezone` as redundant for default-window rules. `scheduled=false` ignores temporal filters but a supplied `start` requires a valid `timezone`.
 
 ```
-IF no supported query params other than scheduled=true:
+IF no supported query params other than scheduled=true and timezone:
     start = now, hours = 1
 ELSE IF hours provided AND start NOT provided:
     start = now, use provided hours
-ELSE IF start provided AND no other params except hours and scheduled=true:
+ELSE IF start provided AND no other params except hours, timezone and scheduled=true:
     use provided start; IF hours NOT provided: hours = 1
 ELSE (other supported params exist: formats, languages, ...):
     do NOT apply default hours; use start/hours only if explicitly provided
@@ -74,23 +71,27 @@ ELSE (other supported params exist: formats, languages, ...):
 
 1. **Extract the default rules into an exported pure function.** Move the logic out of the controller into a function that takes the parsed parameters and the request time and returns `{ start, hours }`. _Why:_ the rules can then be covered by a table-driven Jest test with one case per matrix row, which makes the test file the executable matrix. _Alternative considered:_ Cypress only. Rejected because time-dependent end-to-end assertions are slow and harder to make exact.
 2. **Pass the request time in as an argument.** _Why:_ deterministic tests without faking the clock.
-3. **Keep one Cypress test per matrix row as well.** _Why:_ the divergences in notes A and B come from the interaction between the controller, the range builder and the view's sort order, which a unit test of the rules cannot see.
-4. **Ship validation with the time-window change.** Coordinate with #42 and #48 so malformed `start`, malformed, fractional or out-of-range `hours`, and empty supported filters return 400 with a problem document. Accept integer `hours` from 1 through 168. Continue to ignore `limit`. Support for durations below one hour is deferred.
+3. **Keep one Cypress test per matrix row as well.** _Why:_ interactions between the controller, range builder and views cannot be covered by unit tests of the default rules alone.
+4. **Ship validation with the time-window change.** Coordinate with #42 and #48 so malformed `start`, malformed, fractional or out-of-range `hours`, and empty supported filters return 400 with a problem document. Accept integer `hours` from 1 through 24. Continue to ignore `limit`. Support for durations below one hour is deferred.
 5. **Remove the public `limit` parameter and retain a server-enforced maximum.** Ignore `limit` entirely, including when determining time-window defaults. Apply a maximum of 1,000 meetings to scheduled and unscheduled queries, with or without a time window. _Why:_ no current clients send `limit`, but broad queries still need a result-size bound. Review the cap against response sizes and performance after deployment.
-6. **Order scheduled results relative to the request start.** Order scheduled meetings by their next occurrence relative to the supplied `start`, or relative to the request time when no explicit start is supplied. For meetings included by the lookback, use the just-started occurrence for ordering. Do not add a tie-breaker; retain the database order for ties. Unscheduled meetings retain database order.
+6. **Retain existing scheduled ordering for MVP.** Use the scheduled view's ordering by next occurrence relative to now, with ties ordered most recently updated first (the view's `updatedAt` sort), then apply the server maximum. Unscheduled meetings retain database order. Revisit request-relative ordering after MVP.
 7. **Signal truncation with `Results-Truncated`.** Return at most 1,000 matching meetings and set `Results-Truncated: true` when more than 1,000 match, or `Results-Truncated: false` otherwise. Set the header on every successful meetings response and expose it to browser clients. Apply a pipeline limit of 1,001 so the extra match identifies truncation in the same aggregation; return only the first 1,000 in the response.
 8. **Treat `scheduled=true` as redundant for default-window rules.** A request with only `scheduled=true` gets the same default window as an empty query; adding it to `start=X` retains the one-hour default. `scheduled=false` continues to ignore temporal parameters.
 9. **Preserve the current lookback for now.** Keep the existing nine-minute adjustment for both explicit and default starts, including its minute-based boundaries; test it alongside the view's ten-minute grace logic. A standardized ten-minute lookback can be considered separately.
 10. **Ignore unknown parameters for default-window rules.** They do not change which defaults apply.
-11. **Require integer hours.** Accept whole-hour values from 1 through 168; consider support for fractional hours, including durations below one hour, separately.
-12. **Return scheduled list occurrences relative to the request start.** For `GET /api/v1/meetings`, `timeUTC` represents the meeting occurrence relative to the supplied `start`, or the request time when `start` is omitted. For meetings included by the lookback, use the just-started occurrence rather than the next weekly occurrence. Calculate the occurrence using the meeting's local schedule and timezone, including the offset on the occurrence date. Detail and group-info endpoints have no `start` parameter and retain their current next-occurrence-from-now values.
+11. **Require integer elapsed hours.** Accept whole-hour values from 1 through 24, measured as elapsed time across clock changes; consider fractional hours separately. _Why:_ the API does not provide full weekly schedules, and a client can request the next 24 hours from any weekday. A 24-elapsed-hour window can be shorter or longer than a local calendar day across a clock change; that is acceptable for MVP.
+12. **Retain scheduled list occurrences relative to now for MVP.** Keep `timeUTC` based on the view's next occurrence relative to now, using the meeting's local schedule and timezone. A future `start` selects a weekly window, not the date returned in `timeUTC`. Detail and group-info behavior remains unchanged. Revisit request-relative occurrence timestamps after MVP.
+13. **Interpret a supplied start in a named timezone.** Require a local ISO 8601 date-time without an offset and a valid IANA `timezone`; a missing timezone is a 400 even on an unscheduled request with `start`. No timezone is required when `start` is omitted. Treat `timezone` as a companion to `start`, not a filter for default-window rules.
+14. **Roll expired finite weekly windows forward.** Advance an expired window by local calendar weeks to the first window that has not ended; preserve an in-progress window's start and end. Keep the requested local weekday and wall-clock time when resolving later weeks, including across offset changes. Filter-only requests without `hours` retain no implicit duration.
+15. **Resolve clock changes explicitly.** For a skipped local start, use the first valid time after the gap; for a repeated local start, use the earlier occurrence. Verify these rules rather than assuming MongoDB's or a date library's default behavior matches them.
+16. **Omit the time-range match when there is no duration.** A request with a supported filter and no `hours` applies no time-range match, instead of the one-week fallback on `main`; `start` has no windowing effect in that case. Remove the weekly-range special case from `lowerUpperLimits`, since `hours` is limited to 24. _Why:_ every scheduled meeting recurs weekly, so a one-week range only approximated "no filter" and left a one-minute gap. Ordering, tie-breaking and the server maximum come from the view and are unaffected.
 
 ## Risks / Trade-offs
 
 - [Filter-only queries can return more than one hour's worth of meetings] → Apply the 1,000-meeting cap and verify OIAA-Direct against staging before the production rollout.
 - [Removing a documented parameter changes the public contract] → Document that `limit` is ignored.
 - [Results may be truncated] → Set `Results-Truncated` on every successful response and expose it to browser clients.
-- [A list result's `timeUTC` may differ from its detail or group-info value, and may refer to a past or future occurrence] → Document the list endpoint's request-relative meaning and verify consumers against staging.
-- [OIAA-Direct may send a next-week `start` when the visitor selects a time frame that has already begun today, causing list results to carry next-week dates] → Coordinate the client fix and verify the affected queries against staging before production deployment. Central Query honors the supplied `start` rather than inferring the visitor's intent.
+- [A future-dated search selects a weekly window but `timeUTC` and order remain relative to now, not the requested future date] → Document this MVP behavior and revisit request-relative dates and ordering after MVP.
+- [A local-time selection cannot be recovered reliably from an old URL without its named timezone] → Require `timezone` with `start` and coordinate the client contract and staging verification with OIAA-Direct.
 - [Timezone offsets can change between the request time and the requested occurrence] → Test occurrence calculations across daylight-saving transitions.
 - [Validation changes the response for invalid inputs] → Coordinate #42 and #48, update the affected tests, and document the new 400 responses.

@@ -8,11 +8,13 @@
 
 - [ ] 2.1 Extract and implement the scheduled time-window defaults, treating `scheduled=true` as redundant and unknown parameters as ignored; verify the rules with table-driven Jest tests for the revised scenario matrix
 - [ ] 2.2 Remove public `limit` handling and ignore its presence when applying defaults; verify requests that send `limit` follow the finalized contract
-- [ ] 2.3 Calculate scheduled list `timeUTC` and order meetings relative to the supplied `start` or request time, retaining database order for ties and unscheduled meetings; verify focused tests cover future starts, timezone transitions and just-started occurrences within the lookback
+- [ ] 2.3 Retain scheduled list `timeUTC` and ordering relative to now for MVP; verify a future-dated weekly search returns the existing next occurrence from now and preserves unscheduled ordering and the most-recently-updated tie-break
 - [ ] 2.4 Enforce the 1,000-meeting maximum after filtering and ordering for scheduled and unscheduled queries; verify focused tests cover both query types and cap boundaries
 - [ ] 2.5 Set `Results-Truncated: true|false` on every successful response, based on whether more than 1,000 matches exist, and expose it to browsers; verify focused tests distinguish exactly 1,000 matches from more than 1,000
-- [ ] 2.6 Implement the agreed validation with #42 and #48; verify integer `hours` at range boundaries succeed, while malformed `start`, fractional, malformed or out-of-range `hours` and empty supported filters return 400 with a problem document
-- [ ] 2.7 Correct multi-day window matching; verify deterministic tests cover the three-UTC-day midnight scenario, longer windows and week wraparound, including lookback and window boundaries
+- [ ] 2.6 Implement the agreed validation with #42 and #48; require a valid named `timezone` with a supplied local `start`, verify integer `hours` at range boundaries succeed, and verify missing or invalid timezone, malformed `start`, fractional, malformed or out-of-range `hours` and empty supported filters return 400 with a problem document
+- [ ] 2.7 Correct multi-day window matching; verify deterministic tests cover the 24-hour window starting within nine minutes after UTC midnight (the only three-UTC-day case), same-day and two-day windows, and Sunday-to-Monday wraparound, including lookback and window boundaries
+- [ ] 2.8 Resolve local weekly windows using the named timezone, roll expired finite windows forward and preserve in-progress windows; verify elapsed-hour durations, skipped and repeated local times and offset changes across DST
+- [ ] 2.9 Omit the time-range match for filter-only requests without `hours` and remove the weekly-range special case; verify filter-only queries return matching meetings at every weekday and time, including the former one-minute gap, ordered by the view
 
 ## 3. Verify end-to-end behavior
 
@@ -22,11 +24,12 @@
 
 ## 4. Documentation and integration
 
-- [ ] 4.1 Update the meetings API documentation and relevant type diagrams to remove the public `limit` option and describe the cap, compatibility behavior, time-window defaults, request-relative `timeUTC` and validation; verify documented examples against the e2e server
+- [ ] 4.1 Update the meetings API documentation and relevant type diagrams to remove the public `limit` option and describe the cap, compatibility behavior, local `start` and `timezone`, time-window defaults, now-relative `timeUTC` and validation; verify documented examples against the e2e server
 - [ ] 4.2 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run e2e:run`; verify all pass
-- [ ] 4.3 Before production deployment, coordinate the OIAA-Direct fix for already-started time frames that incorrectly send a next-week `start`; have its maintainers exercise the affected and other queries against staging and verify the dates and results are acceptable
+- [ ] 4.3 Before production deployment, coordinate OIAA-Direct's local `start` and named `timezone` requests; have its maintainers exercise already-started windows, DST transitions and other queries against staging and verify the dates and results are acceptable
 
 ## Workflow follow-up
 
 - After implementation, review the outcomes of issues #45 and #62.
+- After MVP, revisit request-relative scheduled occurrence timestamps and ordering.
 - Archive the completed change so its specification is incorporated into `openspec/specs/meetings-time-window/`.

@@ -9,10 +9,12 @@ The meetings endpoint's time-window defaults need a clear, tested contract. The 
 ## What Changes
 
 - Specify when `start` and `hours` receive defaults, including filter-only requests.
-- **BREAKING:** Return scheduled meeting-list `timeUTC` values relative to the supplied `start`, or the request time when `start` is omitted.
+- **BREAKING:** Interpret a supplied `start` as a local date-time with a required named `timezone`; roll expired weekly windows forward and resolve clock changes consistently.
+- Retain scheduled meeting-list `timeUTC` values and ordering relative to now for MVP; revisit request-relative occurrences and ordering after MVP.
+- **BREAKING:** Reduce the maximum `hours` from 168 to 24; the API does not provide full weekly schedules.
 - **BREAKING:** Remove `limit` as a public query parameter.
 - Enforce a server-controlled maximum of 1,000 meetings and report truncation using the `Results-Truncated: true|false` response header.
-- Ignore requests' `limit` parameters without allowing them to affect defaults, and document this compatibility behavior.
+- Treat `limit` like any other unknown query parameter: ignore it without allowing it to affect defaults, and document this behavior.
 - Test the agreed behavior and update the README.
 
 ## Capabilities
@@ -28,5 +30,5 @@ None; there are no existing main specs.
 ## Impact
 
 - **Code, tests and docs:** The meetings controller, options and query pipeline; associated tests and documentation.
-- **API consumers:** No current clients send `limit`. Changes to time-window defaults, `timeUTC` values and server-enforced caps may still affect consumers.
+- **API consumers:** No client is deployed; coordinate the `start` and `timezone` contract and the server-enforced cap with OIAA-Direct development.
 - **Related issues:** #45 and #62; validation and ordering decisions may also interact with #42, #48 and #2.

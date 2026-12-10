@@ -4,13 +4,13 @@
 
 Defines how `GET /api/v1/meetings` chooses a query's time window and bounds the number of meeting results.
 
-The temporal parameters are `start` and `hours`. Other supported filters include `formats`, `features`, `communities`, `languages`, `type` and `nameQuery`. The time-window requirements below apply to scheduled meetings. The existing nine-minute lookback adjustment and its minute-based boundaries are retained for explicit and default starts.
+The temporal parameters are `start`, `timezone` and `hours`. Other supported filters include `formats`, `features`, `communities`, `languages`, `type` and `nameQuery`. The time-window requirements below apply to scheduled meetings. The existing nine-minute lookback adjustment and its minute-based boundaries are retained for explicit and default starts.
 
 ## ADDED Requirements
 
 ### Requirement: Default window for a query without parameters
 
-When a request carries no supported query parameters other than an optional `scheduled=true`, the system SHALL use a 1-hour window starting at the time the request is received, subject to the existing lookback.
+When a request carries no supported query parameters other than an optional `scheduled=true` and an optional `timezone`, the system SHALL use a 1-hour window starting at the time the request is received, subject to the existing lookback. A timezone supplied without `start` does not change the default window.
 
 #### Scenario: Row 1 - empty query
 
@@ -25,17 +25,34 @@ When a request carries no supported query parameters other than an optional `sch
 
 ### Requirement: Default duration when only start is given
 
-When `start` is the only supported parameter other than an optional `scheduled=true`, the system SHALL apply a duration of 1 hour beginning at `start`, subject to the existing lookback.
+When `start` and its required `timezone` are the only supported parameters other than an optional `scheduled=true`, the system SHALL apply a duration of 1 hour beginning at the effective start, subject to the existing lookback.
 
 #### Scenario: Row 2 - start only
 
-- **WHEN** a client requests `/api/v1/meetings?start=X`
-- **THEN** the system uses X as the start and 1 hour as the duration
+- **WHEN** a client requests `/api/v1/meetings?start=X&timezone=UTC`
+- **THEN** the system uses X's effective weekly start and 1 hour as the duration
 
 #### Scenario: Row 10 - start and explicitly scheduled
 
-- **WHEN** a client requests `/api/v1/meetings?start=X&scheduled=true`
-- **THEN** the system uses X as the start and 1 hour as the duration
+- **WHEN** a client requests `/api/v1/meetings?start=X&timezone=UTC&scheduled=true`
+- **THEN** the system uses X's effective weekly start and 1 hour as the duration
+
+#### Scenario: Start-only window and result maximum
+
+- **GIVEN** the request time is December 10, 2026 at 08:00 UTC
+- **AND** 1,000 meetings match within the one-hour window beginning at 09:00 UTC
+- **AND** another meeting occurs at 11:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T09:00:00&timezone=UTC`
+- **THEN** the response contains the 1,000 meetings within the window and excludes the 11:00 meeting
+- **AND** the `Results-Truncated` response header is `false`
+
+#### Scenario: Start-only window exceeds the result maximum
+
+- **GIVEN** the request time is December 10, 2026 at 08:00 UTC
+- **AND** more than 1,000 meetings match within the one-hour window beginning at 09:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T09:00:00&timezone=UTC`
+- **THEN** the response contains 1,000 meetings from the window
+- **AND** the `Results-Truncated` response header is `true`
 
 ### Requirement: Default start when hours is given without start
 
@@ -54,24 +71,25 @@ When `hours` is present and `start` is absent, the system SHALL use the time the
 
 ### Requirement: Explicit start and hours are honored
 
-When both `start` and `hours` are present, the system SHALL use those values for the time window, subject to the existing lookback, whether or not supported filters are present.
+When both `start` and `hours` are present, the system SHALL use the effective weekly start and the supplied number of elapsed hours for the time window, subject to the existing lookback, whether or not supported filters are present.
 
 #### Scenario: Row 4 - start and hours
 
-- **WHEN** a client requests `/api/v1/meetings?start=X&hours=24`
-- **THEN** the system uses X as the start and 24 hours as the duration
+- **WHEN** a client requests `/api/v1/meetings?start=X&timezone=UTC&hours=24`
+- **THEN** the system uses X's effective weekly start and 24 elapsed hours as the duration
 
 #### Scenario: Row 7 - start, hours and filter
 
-- **WHEN** a client requests `/api/v1/meetings?start=X&hours=24&formats=D`
-- **THEN** the system uses X as the start and 24 hours as the duration
+- **WHEN** a client requests `/api/v1/meetings?start=X&timezone=UTC&hours=24&formats=D`
+- **THEN** the system uses X's effective weekly start and 24 elapsed hours as the duration
 - **AND** every returned meeting has format D
 
 #### Scenario: Window spanning three UTC days
 
-- **GIVEN** UTC meetings occur on Wednesday at 23:55, Thursday at 12:00, Friday at 00:00 and Friday at 00:01
+- **GIVEN** the request time is Wednesday, December 9, 2026 at 12:00 UTC
+- **AND** UTC meetings occur on Wednesday at 23:55, Thursday at 12:00, Friday at 00:00 and Friday at 00:01
 - **AND** the server maximum permits all matching meetings
-- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T00:00:00Z&hours=24`
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T00:00:00&timezone=UTC&hours=24`
 - **THEN** the Wednesday 23:55 meeting is included by the lookback
 - **AND** the Thursday 12:00 and Friday 00:00 meetings are included
 - **AND** the Friday 00:01 meeting is excluded
@@ -88,7 +106,7 @@ When a request carries a supported filter and no `hours`, the system SHALL NOT a
 
 #### Scenario: Row 6 - start and filter
 
-- **WHEN** a client requests `/api/v1/meetings?start=X&formats=D`
+- **WHEN** a client requests `/api/v1/meetings?start=X&timezone=UTC&formats=D`
 - **THEN** the system does not apply a default 1-hour duration
 - **AND** every returned meeting has format D
 
@@ -147,7 +165,19 @@ The system SHALL reject an empty supported filter with a 400 response containing
 
 ### Requirement: Temporal parameter validation
 
-When supplied, `start` SHALL be a valid ISO 8601 date-time. `hours` SHALL be an integer between 1 and 168 inclusive. Malformed, fractional or out-of-range temporal parameters SHALL receive a 400 response containing a problem document identifying the invalid parameter.
+When supplied, `start` SHALL be a valid local ISO 8601 date-time without an offset and SHALL be accompanied by a valid named IANA `timezone`. A supplied `timezone` SHALL be valid. `hours` SHALL be an integer between 1 and 24 inclusive and SHALL measure elapsed hours. Missing required timezones and malformed, fractional or out-of-range temporal parameters SHALL receive a 400 response containing a problem document identifying the invalid parameter. A timezone is not required when `start` is omitted.
+
+#### Scenario: Missing timezone
+
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T09:00:00`
+- **THEN** the response status is 400
+- **AND** the response contains a problem document identifying `timezone`
+
+#### Scenario: Invalid timezone
+
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-10T09:00:00&timezone=Invalid/Zone`
+- **THEN** the response status is 400
+- **AND** the response contains a problem document identifying `timezone`
 
 #### Scenario: Fractional hours within the range
 
@@ -157,7 +187,7 @@ When supplied, `start` SHALL be a valid ISO 8601 date-time. `hours` SHALL be an 
 
 #### Scenario: Range boundaries
 
-- **WHEN** a client requests meetings with `hours=1` or `hours=168`
+- **WHEN** a client requests meetings with `hours=1` or `hours=24`
 - **THEN** the request succeeds and the system uses the supplied duration
 
 #### Scenario: Hours below the minimum
@@ -168,7 +198,7 @@ When supplied, `start` SHALL be a valid ISO 8601 date-time. `hours` SHALL be an 
 
 #### Scenario: Hours above the maximum
 
-- **WHEN** a client requests `/api/v1/meetings?hours=169`
+- **WHEN** a client requests `/api/v1/meetings?hours=25`
 - **THEN** the response status is 400
 - **AND** the response contains a problem document identifying `hours`
 
@@ -180,58 +210,86 @@ When supplied, `start` SHALL be a valid ISO 8601 date-time. `hours` SHALL be an 
 
 #### Scenario: Malformed start
 
-- **WHEN** a client requests `/api/v1/meetings?start=garbage`
+- **WHEN** a client requests `/api/v1/meetings?start=garbage&timezone=UTC`
 - **THEN** the response status is 400
 - **AND** the response contains a problem document identifying `start`
 
+### Requirement: Effective weekly window
+
+For a scheduled request with a supplied `start` and a duration, the system SHALL interpret the local start and timezone as a weekly window. If that window has ended, it SHALL advance by whole local calendar weeks to the first window that has not ended. If the window is in progress, it SHALL retain its start and end. A future window SHALL retain its supplied date. Each weekly start SHALL be resolved in the named timezone using the clock-change rules below. A request with a supported filter and no `hours` has no implicit duration.
+
+#### Scenario: Expired window rolls forward
+
+- **GIVEN** it is Monday, January 12, 2026 at 12:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-01-05T09:00:00&timezone=UTC&hours=2`
+- **THEN** the effective window begins Monday, January 19 at 09:00 UTC and lasts 2 elapsed hours
+
+#### Scenario: Window in progress
+
+- **GIVEN** it is Monday, January 12, 2026 at 10:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-01-05T09:00:00&timezone=UTC&hours=2`
+- **THEN** the effective window begins Monday, January 12 at 09:00 UTC and ends at 11:00 UTC
+
+### Requirement: Local clock changes
+
+When a weekly local start falls in a skipped local time, the system SHALL use the first valid local time after the gap. When it falls in a repeated local time, it SHALL use the earlier occurrence. The duration SHALL be measured in elapsed hours from the resolved start.
+
+#### Scenario: Skipped local time
+
+- **GIVEN** a weekly start of Sunday at 02:30 in `America/New_York`
+- **WHEN** the effective start falls on March 14, 2027, when clocks advance
+- **THEN** the effective start is 03:00 local time
+
+#### Scenario: Repeated local time and elapsed duration
+
+- **GIVEN** a weekly start of Sunday at 01:30 in `America/New_York` and `hours=2`
+- **WHEN** the effective start falls on November 7, 2027, when clocks move back
+- **THEN** the effective start is the earlier 01:30, at 05:30 UTC
+- **AND** the window ends at 07:30 UTC, two elapsed hours later
+
 ### Requirement: Unscheduled temporal parameters
 
-For `scheduled=false`, the system SHALL retain the existing behavior of ignoring `start` and `hours`.
+For `scheduled=false`, the system SHALL ignore `start` and `hours` for filtering. A supplied `start` still requires a valid `timezone`.
 
 #### Scenario: Unscheduled query with temporal parameters
 
-- **WHEN** a client requests `/api/v1/meetings?scheduled=false&start=X&hours=24`
+- **WHEN** a client requests `/api/v1/meetings?scheduled=false&start=X&timezone=UTC&hours=24`
 - **THEN** the system does not apply those temporal parameters
+
+#### Scenario: Unscheduled query missing a required timezone
+
+- **WHEN** a client requests `/api/v1/meetings?scheduled=false&start=2026-12-10T09:00:00`
+- **THEN** the response status is 400
+- **AND** the response contains a problem document identifying `timezone`
 
 ### Requirement: Scheduled meeting order
 
-The system SHALL order scheduled meetings by their occurrence relative
-to the supplied `start`, or relative to the request time when `start` is absent.
-For meetings included by the lookback, it SHALL use the just-started occurrence.
-It SHALL apply the server maximum after ordering. For meetings tied on occurrence
-time, the system SHALL retain database order without adding a tie-breaker.
-Unscheduled meetings SHALL retain database order.
+The system SHALL retain the existing scheduled view ordering by next occurrence relative to now, with meetings tied on that time ordered most recently updated first, and apply the server maximum after ordering. Meetings tied on both retain database order. Unscheduled meetings SHALL retain database order.
 
-#### Scenario: Ordering from an explicit start
+#### Scenario: Ordering remains relative to now
 
 - **GIVEN** it is Monday at 09:00 UTC
 - **AND** the only matching meetings occur weekly on Monday at 10:00 and 14:00 UTC
 - **AND** the server maximum permits both meetings
 - **WHEN** a client requests meetings with `start` set to Monday at 13:00 UTC
   and a matching filter, without `hours`
-- **THEN** the 14:00 meeting appears before the 10:00 meeting
+- **THEN** the 10:00 meeting appears before the 14:00 meeting
+
+#### Scenario: Meetings tied on occurrence time
+
+- **GIVEN** two matching meetings occur at the same time
+- **AND** one was updated more recently than the other
+- **WHEN** a client requests meetings that include both
+- **THEN** the more recently updated meeting appears first
+- **AND** it is retained ahead of the other when the server maximum truncates the results
 
 ### Requirement: Scheduled meeting occurrence timestamp
 
-For each scheduled meeting returned by `GET /api/v1/meetings`, the system SHALL set `timeUTC` to the occurrence relative to the supplied `start`, or the request time when `start` is absent, using the meeting's local schedule and timezone. For a meeting included by the lookback, it SHALL use the just-started occurrence rather than the next weekly occurrence.
+For each scheduled meeting returned by `GET /api/v1/meetings`, the system SHALL retain the existing `timeUTC` calculated relative to now using the meeting's local schedule and timezone. A future-dated `start` selects a weekly window and does not select a specific future occurrence for `timeUTC`.
 
-#### Scenario: Occurrence in a future window
+#### Scenario: Future-dated weekly window
 
 - **GIVEN** the request time is Monday, December 7, 2026 at 09:00 UTC
 - **AND** a meeting recurs every Monday at 14:00 UTC
-- **WHEN** a client requests `/api/v1/meetings?start=2026-12-21T13:00:00Z&hours=1`
-- **THEN** the meeting is returned with `timeUTC` equal to December 21, 2026 at 14:00 UTC
-
-#### Scenario: Explicit start in the following week
-
-- **GIVEN** the request time is Monday, December 7, 2026 at 13:30 UTC
-- **AND** a meeting recurs every Monday at 14:00 UTC
-- **WHEN** a client requests `/api/v1/meetings?start=2026-12-14T13:00:00Z&hours=1`
-- **THEN** the meeting is returned with `timeUTC` equal to December 14, 2026 at 14:00 UTC, not the occurrence on December 7
-
-#### Scenario: Just-started meeting within the lookback
-
-- **GIVEN** two meetings recur every Monday at 12:55 and 13:15 UTC
-- **WHEN** a client requests `/api/v1/meetings?start=2026-12-21T13:00:00Z&hours=1`
-- **THEN** the 12:55 meeting is returned with `timeUTC` equal to December 21, 2026 at 12:55 UTC
-- **AND** it appears before the 13:15 meeting
+- **WHEN** a client requests `/api/v1/meetings?start=2026-12-21T13:00:00&timezone=UTC&hours=1`
+- **THEN** the meeting is returned with `timeUTC` equal to December 7, 2026 at 14:00 UTC
