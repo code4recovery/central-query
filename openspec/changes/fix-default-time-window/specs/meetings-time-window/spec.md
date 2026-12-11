@@ -291,7 +291,7 @@ For a scheduled request with a supplied `start` and a duration, the system SHALL
 
 ### Requirement: Local clock changes
 
-When a weekly local start falls in a skipped local time, the system SHALL use the first valid local time after the gap. When it falls in a repeated local time, it SHALL use the earlier occurrence. The duration SHALL be measured in elapsed hours from the resolved start.
+When a weekly local start falls in a skipped local time, the system SHALL use the first valid local time after the gap. When it falls in a repeated local time, it SHALL use the earlier occurrence. The duration SHALL be measured in elapsed hours from the resolved start. For MVP, a meeting's following occurrence is one local week after its next occurrence, so when the next occurrence falls in a skipped local time, the following occurrence keeps the adjusted local time.
 
 #### Scenario: Skipped local time
 
