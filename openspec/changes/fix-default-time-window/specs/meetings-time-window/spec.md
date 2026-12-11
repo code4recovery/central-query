@@ -216,7 +216,7 @@ When supplied, `start` SHALL be a valid local ISO 8601 date-time without an offs
 
 ### Requirement: Effective weekly window
 
-For a scheduled request with a supplied `start` and a duration, the system SHALL interpret the local start and timezone as a weekly slot (local weekday and wall-clock time) and resolve it to the first occurrence of that slot that has not ended. If the supplied window has ended, it SHALL advance by whole local calendar weeks. If the window is in progress, it SHALL keep its end and begin at now, so that no meeting that started before the lookback is returned. If the window begins more than a week ahead, it SHALL be brought back by whole local calendar weeks to the first occurrence that has not ended. Each weekly start SHALL be resolved in the named timezone using the offset in effect on that effective date and the clock-change rules below. A scheduled meeting SHALL match the effective window when its next occurrence (`timeUTC`) is at or after the effective start minus the lookback and at or before the effective end; the system SHALL NOT match windows against a weekday-and-time pattern. A request with a supported filter and no `hours` has no implicit duration.
+For a scheduled request with a supplied `start` and a duration, the system SHALL interpret the local start and timezone as a weekly slot (local weekday and wall-clock time) and resolve it to the first occurrence of that slot that has not ended. If the supplied window has ended, it SHALL advance by whole local calendar weeks. If the window is in progress, it SHALL keep its end and begin at now, so that no meeting that started before the lookback is returned. If the window begins more than a week ahead, it SHALL be brought back by whole local calendar weeks to the first occurrence that has not ended. Each weekly start SHALL be resolved in the named timezone using the offset in effect on that effective date and the clock-change rules below. The effective end SHALL NOT be later than seven days after now; a window that would run past that point is shortened to end there. A scheduled meeting SHALL match the effective window when its next occurrence (`timeUTC`) is at or after the effective start minus the lookback, rounded down to the minute, and at or before the effective end; the system SHALL NOT match windows against a weekday-and-time pattern. A request with a supported filter and no `hours` has no implicit duration.
 
 #### Scenario: Expired window rolls forward
 
@@ -247,6 +247,23 @@ For a scheduled request with a supplied `start` and a duration, the system SHALL
 - **THEN** the effective window begins at 10:30 UTC and ends at 11:45 UTC
 - **AND** the 07:00 meeting is returned with `timeUTC` equal to October 31, 2027 at 11:00 UTC
 - **AND** the 06:00 meeting, which started at 10:00 UTC and whose next occurrence is November 7 at 11:00 UTC, is not returned
+
+#### Scenario: Lookback boundary with nonzero seconds
+
+- **GIVEN** it is Monday, January 12, 2026 at 12:00:45 UTC
+- **AND** meetings recur every Monday at 11:50 and at 11:51 UTC
+- **WHEN** a client requests `/api/v1/meetings?hours=1`
+- **THEN** the lower bound is 11:51:00 UTC
+- **AND** the 11:51 meeting is returned with `timeUTC` equal to January 12, 2026 at 11:51 UTC
+- **AND** the 11:50 meeting is not returned
+
+#### Scenario: Window past the seven-day limit is shortened
+
+- **GIVEN** it is Monday, January 12, 2026 at 10:00 UTC
+- **AND** a meeting recurs every Monday at 12:00 UTC
+- **WHEN** a client requests `/api/v1/meetings?start=2026-01-18T23:00:00&timezone=UTC&hours=24`
+- **THEN** the effective window begins Sunday, January 18 at 23:00 UTC and ends Monday, January 19 at 10:00 UTC, seven days after now, instead of 23:00 UTC
+- **AND** the Monday 12:00 meeting is not returned, because its occurrence in the requested window falls after the effective end
 
 #### Scenario: Far-future start across a clock change
 
