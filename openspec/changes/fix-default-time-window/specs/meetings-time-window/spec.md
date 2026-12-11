@@ -216,7 +216,7 @@ When supplied, `start` SHALL be a valid local ISO 8601 date-time without an offs
 
 ### Requirement: Effective weekly window
 
-For a scheduled request with a supplied `start` and a duration, the system SHALL interpret the local start and timezone as a weekly slot (local weekday and wall-clock time) and resolve it to the first occurrence of that slot that has not ended. If the supplied window has ended, it SHALL advance by whole local calendar weeks. If the window is in progress, it SHALL retain its start and end. If the window begins more than a week ahead, it SHALL be brought back by whole local calendar weeks to the first occurrence that has not ended. Each weekly start SHALL be resolved in the named timezone using the offset in effect on that effective date and the clock-change rules below. Meetings SHALL be matched against that effective window. A request with a supported filter and no `hours` has no implicit duration.
+For a scheduled request with a supplied `start` and a duration, the system SHALL interpret the local start and timezone as a weekly slot (local weekday and wall-clock time) and resolve it to the first occurrence of that slot that has not ended. If the supplied window has ended, it SHALL advance by whole local calendar weeks. If the window is in progress, it SHALL keep its end and begin at now, so that no meeting that started before the lookback is returned. If the window begins more than a week ahead, it SHALL be brought back by whole local calendar weeks to the first occurrence that has not ended. Each weekly start SHALL be resolved in the named timezone using the offset in effect on that effective date and the clock-change rules below. Meetings SHALL be matched against that effective window. A request with a supported filter and no `hours` has no implicit duration.
 
 #### Scenario: Expired window rolls forward
 
@@ -228,7 +228,16 @@ For a scheduled request with a supplied `start` and a duration, the system SHALL
 
 - **GIVEN** it is Monday, January 12, 2026 at 10:00 UTC
 - **WHEN** a client requests `/api/v1/meetings?start=2026-01-05T09:00:00&timezone=UTC&hours=2`
-- **THEN** the effective window begins Monday, January 12 at 09:00 UTC and ends at 11:00 UTC
+- **THEN** the effective window begins Monday, January 12 at 10:00 UTC and ends at 11:00 UTC
+
+#### Scenario: In-progress window excludes meetings that already started
+
+- **GIVEN** it is Sunday, March 7, 2027 at 12:00 UTC
+- **AND** meetings recur every Sunday at 06:00 and at 07:30 in `America/New_York`
+- **WHEN** a client requests `/api/v1/meetings?start=2027-03-07T05:45:00&timezone=America/New_York&hours=2`
+- **THEN** the effective window begins at 12:00 UTC and ends at 12:45 UTC
+- **AND** the 07:30 meeting (12:30 UTC) is returned
+- **AND** the 06:00 meeting, which started at 11:00 UTC, is not returned
 
 #### Scenario: Far-future start across a clock change
 

@@ -13,7 +13,7 @@
 - [ ] 2.5 Set `Results-Truncated: true|false` on every successful response, based on whether more than 1,000 matches exist, and expose it to browsers; verify focused tests distinguish exactly 1,000 matches from more than 1,000
 - [ ] 2.6 Implement the agreed validation with #42 and #48; require a valid named `timezone` with a supplied local `start`, verify integer `hours` at range boundaries succeed, and verify missing or invalid timezone, malformed `start`, fractional, malformed or out-of-range `hours` and empty supported filters return 400 with a problem document
 - [ ] 2.7 Correct multi-day window matching; verify deterministic tests cover the 24-hour window starting within nine minutes after UTC midnight (the only three-UTC-day case), same-day and two-day windows, and Sunday-to-Monday wraparound, including lookback and window boundaries
-- [ ] 2.8 Resolve a supplied local `start` to the first weekly occurrence that has not ended, using the named timezone and the offset on that effective date: roll expired windows forward, preserve in-progress windows and bring windows more than a week away back to the week nearest now; build the `rtc` ranges from that effective window; verify elapsed-hour durations, skipped and repeated local times, offset changes across DST, and the far-future (March 7) and day-before-clock-change (March 14) scenarios, including a meeting in a different timezone from the request
+- [ ] 2.8 Resolve a supplied local `start` to the first weekly occurrence that has not ended, using the named timezone and the offset on that effective date: roll expired windows forward, bring windows more than a week away back to the week nearest now, and for an in-progress window keep its end and begin it at now; build the `rtc` ranges from that effective window; verify elapsed-hour durations, skipped and repeated local times, offset changes across DST, the far-future (March 7) and day-before-clock-change (March 14) scenarios, and the in-progress window that excludes an already-started meeting, including a meeting in a different timezone from the request
 - [ ] 2.9 Omit the time-range match for filter-only requests without `hours` and remove the weekly-range special case; verify filter-only queries return matching meetings at every weekday and time, including the former one-minute gap, ordered by the view
 
 ## 3. Verify end-to-end behavior
@@ -27,7 +27,7 @@
 
 - [ ] 4.1 Update the meetings API documentation and relevant type diagrams to remove the public `limit` option and describe the cap, compatibility behavior, local `start` and `timezone`, time-window defaults, now-relative `timeUTC` and validation; verify documented examples against the e2e server
 - [ ] 4.2 Run `npm test`, `npm run lint`, `npm run typecheck` and `npm run e2e:run`; verify all pass
-- [ ] 4.3 Before production deployment, coordinate OIAA-Direct's local `start` and named `timezone` requests; have its maintainers exercise already-started windows, DST transitions and other queries against staging and verify the dates and results are acceptable
+- [ ] 4.3 Before production deployment, coordinate OIAA-Direct's local `start` and named `timezone` requests; OIAA-Direct has confirmed it does not need meetings that started before the lookback, so have its maintainers exercise in-progress windows, DST transitions and other queries against staging and verify the dates and results are acceptable
 
 ## Workflow follow-up
 
