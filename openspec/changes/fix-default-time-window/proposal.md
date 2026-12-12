@@ -9,8 +9,8 @@ The meetings endpoint's time-window defaults need a clear, tested contract. The 
 ## What Changes
 
 - Specify when `start` and `hours` receive defaults, including filter-only requests.
-- **BREAKING:** Interpret a supplied `start` as a local date-time with a required named `timezone`; resolve it to the first weekly occurrence that has not ended (rolling expired windows forward and bringing far-future windows back to the week nearest now) and resolve clock changes consistently.
-- Retain scheduled meeting-list `timeUTC` values and ordering relative to now for MVP; revisit request-relative occurrences and ordering after MVP.
+- **BREAKING:** Interpret a supplied `start` as a local date-time with a required named `timezone`; keep the requested weekly occurrence when it has not ended and begins less than a week after now, roll an ended window forward to the first occurrence that has not ended, bring a window a week or more away back to the last occurrence beginning less than a week after now, and resolve clock changes consistently.
+- Match time windows against each meeting's next two occurrences (the second one local week later in the meeting's timezone), and return the matched occurrence as `timeUTC`; occurrences and ordering stay relative to now for MVP; revisit request-relative occurrences and ordering after MVP.
 - **BREAKING:** Reduce the maximum `hours` from 168 to 24; the API does not provide full weekly schedules.
 - **BREAKING:** Remove `limit` as a public query parameter.
 - Enforce a server-controlled maximum of 1,000 meetings and report truncation using the `Results-Truncated: true|false` response header.
@@ -30,5 +30,5 @@ None; there are no existing main specs.
 ## Impact
 
 - **Code, tests and docs:** The meetings controller, options and query pipeline; associated tests and documentation.
-- **API consumers:** No client is deployed; coordinate the `start` and `timezone` contract and the server-enforced cap with OIAA-Direct development.
+- **API consumers:** OIAA Direct runs against Central-Query on OIAA's staging site. The `start` and `timezone` contract, the 24-hour `hours` maximum and the removal of `limit` break its current requests, so coordinate these and the server-enforced cap with OIAA Direct development before go-live.
 - **Related issues:** #45 and #62; validation and ordering decisions may also interact with #42, #48 and #2.
