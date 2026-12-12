@@ -37,6 +37,7 @@
 - After MVP, revisit request-relative scheduled occurrence timestamps and ordering.
 - After MVP, revisit deterministic truncation for meetings tied on all ordering keys and for unscheduled meetings.
 - After MVP, derive the following occurrence from the meeting's local `day` and `time` rather than from `nextEventUTC`, so a skipped-time adjustment does not carry into the next week (Copilot review on PR #64); this needs the view to keep `time`.
+- Fix the scheduled view's grace across local midnight (#65); the lookback depends on it.
 - Decide the tie-break for windowed results; the view removes `updatedAt` before Central-Query's stages run.
 - Before each deployment, check that the timezone data in Node and in MongoDB are current, since the request's `start` is resolved in one and occurrences in the other.
 - Archive the completed change so its specification is incorporated into `openspec/specs/meetings-time-window/`.
