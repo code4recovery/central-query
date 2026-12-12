@@ -9,7 +9,7 @@ The meetings endpoint's time-window defaults need a clear, tested contract. The 
 ## What Changes
 
 - Specify when `start` and `hours` receive defaults, including filter-only requests.
-- **BREAKING:** Interpret a supplied `start` as a local date-time with a required named `timezone`; keep the requested weekly occurrence when it has not ended and begins less than a week after now, roll an ended window forward to the first occurrence that has not ended, bring a window a week or more away back to the last occurrence beginning less than a week after now, and resolve clock changes consistently.
+- **BREAKING:** Interpret a supplied `start` as a local date-time with a required named `timezone`; keep the requested weekly occurrence when it has not ended and begins less than a week after now, roll an ended window forward to the first occurrence that has not ended, bring a window a week or more away (measured in local calendar days, not elapsed hours) back to the last occurrence beginning less than a week after now, and resolve clock changes consistently.
 - Match time windows against each meeting's next two occurrences (the second one local week later in the meeting's timezone), and return the matched occurrence as `timeUTC`; occurrences and ordering stay relative to now for MVP; revisit request-relative occurrences and ordering after MVP.
 - **BREAKING:** Reduce the maximum `hours` from 168 to 24; the API does not provide full weekly schedules.
 - **BREAKING:** Remove `limit` as a public query parameter.
